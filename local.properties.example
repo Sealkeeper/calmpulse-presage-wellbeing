@@ -1,0 +1,4 @@
+# Copy this file to local.properties (gitignored) and paste your Presage SmartSpectra API key.
+# Get a free key at https://physiology.presagetech.com/auth/register
+# Challenge participants can redeem code PRESAGEDEV26 for 2 free months of Premium ($0.00).
+smartspectra.apiKey=

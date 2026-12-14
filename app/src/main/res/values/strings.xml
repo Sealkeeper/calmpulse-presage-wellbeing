@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CalmPulse</string>
+    <string name="consent_title">Camera &amp; Wellbeing Consent</string>
+    <string name="consent_body">CalmPulse uses your front camera with the Presage SmartSpectra SDK to estimate live pulse and breathing rhythms for everyday relaxation pacing.\n\n• Non-diagnostic: CalmPulse is for general wellbeing and mindfulness only — never medical diagnosis or treatment.\n• Zero local storage: Raw camera frames and vital readings are processed transiently in memory and never saved to disk or shared.\n• SDK telemetry: Disabled by default in CalmPulse. When opted in, Presage receives authenticated session summaries/readiness diagnostics (no raw video or measured vitals).</string>
+    <string name="consent_telemetry_checkbox">Opt in to Presage SDK diagnostic telemetry (off by default)</string>
+    <string name="consent_accept">I Consent &amp; Continue</string>
+    <string name="consent_decline">Not Now</string>
+</resources>

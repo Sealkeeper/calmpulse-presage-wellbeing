@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CalmPulse — Contactless Adaptive Breathing &amp; Accessibility Coach</title>
+  <meta name="description" content="Interactive state-machine companion and accessibility preview for CalmPulse, an Android contactless wellbeing coach powered by the Presage SmartSpectra SDK 3.5.0." />
+  <style>
+    :root {
+      --bg: #060a14;
+      --surface: #0f172a;
+      --surface-2: #162238;
+      --border: rgba(148, 163, 184, 0.28);
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --inhale: #38bdf8;
+      --hold: #fbbf24;
+      --exhale: #34d399;
+      --alert: #fb7185;
+      --accent: #38bdf8;
+      --focus: #facc15;
+    }
+
+    body.high-contrast {
+      --bg: #000000;
+      --surface: #0a0a0a;
+      --surface-2: #141414;
+      --border: #ffffff;
+      --text: #ffffff;
+      --muted: #ffea00;
+      --inhale: #00ffff;
+      --hold: #ffea00;
+      --exhale: #ffffff;
+      --alert: #ff8c00;
+      --accent: #00ffff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      overflow-x: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      line-height: 1.55;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    button:focus-visible, input:focus-visible, a:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      background: var(--focus);
+      color: #000;
+      padding: 10px 14px;
+      font-weight: 700;
+      z-index: 100;
+    }
+    .skip-link:focus {
+      left: 12px;
+      top: 12px;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 16px 56px;
+    }
+
+    header.hero {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
+    .badge.accent {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.6rem, 3.2vw, 2.35rem);
+      line-height: 1.2;
+    }
+
+    .subtitle {
+      margin: 0 0 14px;
+      color: var(--muted);
+      font-size: 1rem;
+      max-width: 78ch;
+    }
+
+    .notice-box {
+      background: var(--surface-2);
+      border-left: 4px solid var(--hold);
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      color: var(--text);
+    }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 20px;
+      align-items: start;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 860px) {
+      .grid-main {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      min-width: 0;
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1.2rem;
+    }
+
+    .ring-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 8px 0 4px;
+    }
+
+    .ring-wrap {
+      position: relative;
+      width: min(260px, 72vw);
+      height: min(260px, 72vw);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 6px 0 14px;
+    }
+
+    svg.ring-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      padding: 16px;
+    }
+
+    .phase-label {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .phase-countdown {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 2.3rem;
+      font-weight: 800;
+      line-height: 1.1;
+      margin: 4px 0;
+    }
+
+    .phase-protocol {
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .status-strip {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      margin-top: 8px;
+      text-align: left;
+    }
+
+    .nudge-pill {
+      width: 100%;
+      margin-top: 8px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1.5px solid var(--alert);
+      color: var(--text);
+      background: rgba(251, 113, 133, 0.14);
+      font-weight: 700;
+      font-size: 0.9rem;
+      text-align: left;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+      width: 100%;
+    }
+
+    button.btn {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      flex: 1 1 auto;
+    }
+
+    button.btn.primary {
+      background: var(--accent);
+      color: #000000;
+      border-color: var(--accent);
+    }
+
+    button.btn[aria-pressed="true"] {
+      background: var(--accent);
+      color: #000000;
+      border-color: #ffffff;
+    }
+
+    .slider-group {
+      margin-bottom: 14px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 4px;
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      min-height: 32px;
+      accent-color: var(--accent);
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 480px) {
+      .preset-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .metrics-bar {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+      width: 100%;
+    }
+
+    .metric-tile {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    .metric-tile .label {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .metric-tile .val {
+      display: block;
+      font-size: 1.05rem;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    .arch-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 860px) {
+      .arch-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .arch-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+    }
+
+    .arch-card h3 {
+      margin: 0 0 8px;
+      font-size: 1.05rem;
+    }
+
+    .arch-card p, .arch-card li {
+      margin: 0 0 8px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .arch-card ul {
+      padding-left: 18px;
+      margin: 0;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding-top: 18px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#simulator">Skip to interactive breathing simulator</a>
+  <div class="container">
+    <header class="hero">
+      <div class="badge-row">
+        <span class="badge accent">Presage SmartSpectra SDK 3.5.0 (Android Kotlin)</span>
+        <span class="badge">Best Accessibility or Wellbeing Use</span>
+        <span class="badge">WCAG AAA · Zero Local Storage</span>
+      </div>
+      <h1>CalmPulse — Contactless Adaptive Breathing &amp; Accessibility Coach</h1>
+      <p class="subtitle">
+        CalmPulse pairs the official <strong>Presage SmartSpectra Android SDK</strong> with a deterministic, accessibility-first breathing state machine. Live contactless pulse, breathing rate, and signal confidence from the phone camera dynamically pace visual, voice, and haptic breathing cues—without wearables or stored biometric data.
+      </p>
+      <div class="notice-box" role="note">
+        <strong>Interactive Companion Notice:</strong> Live optical camera sensing runs natively on Android via <code>com.presagetech:smartspectra:3.5.0</code>. This web page lets reviewers test the exact <code>AdaptivePacingEngine</code> state machine, confidence fallback, and WCAG AAA accessibility controls directly in the browser. CalmPulse supports everyday mindfulness only and is <strong>not</strong> a medical or diagnostic tool.
+      </div>
+    </header>
+
+    <main id="simulator" class="grid-main">
+      <section class="card" aria-labelledby="pacer-heading">
+        <h2 id="pacer-heading">Live Adaptive Breathing Ring</h2>
+        <div class="ring-stage">
+          <div class="ring-wrap" role="img" id="ring-container" aria-label="Breathing pacer ring">
+            <svg class="ring-svg" viewBox="0 0 240 240" aria-hidden="true">
+              <circle cx="120" cy="120" r="102" fill="none" stroke="rgba(148,163,184,0.35)" stroke-width="10"></circle>
+              <circle id="ring-disc" cx="120" cy="120" r="64" fill="rgba(56,189,248,0.18)"></circle>
+              <circle id="ring-arc" cx="120" cy="120" r="102" fill="none" stroke="#38bdf8" stroke-width="11"
+                      stroke-linecap="round" stroke-dasharray="640.88" stroke-dashoffset="640.88"
+                      transform="rotate(-90 120 120)"></circle>
+            </svg>
+            <div class="ring-center">
+              <span id="phase-label" class="phase-label">INHALE</span>
+              <span id="phase-countdown" class="phase-countdown">4s</span>
+              <span id="phase-protocol" class="phase-protocol">Gentle 4-6 Pace</span>
+            </div>
+          </div>
+
+          <div class="metrics-bar" aria-label="Simulated SmartSpectra vitals">
+            <div class="metric-tile">
+              <span class="label">Pulse</span>
+              <span id="tile-pulse" class="val mono">72 bpm</span>
+            </div>
+            <div class="metric-tile">
+              <span class="label">Breathing</span>
+              <span id="tile-breath" class="val mono">13 rpm</span>
+            </div>
+            <div class="metric-tile">
+              <span class="label">Confidence</span>
+              <span id="tile-conf" class="val mono">88%</span>
+            </div>
+          </div>
+
+          <div id="live-status" class="status-strip" aria-live="polite">
+            Protocol: <strong>Box Breathing</strong> (4s · 4s · 4s · 4s) — Signal Quality: <strong>GOOD</strong>
+          </div>
+          <div id="nudge-box" class="nudge-pill" role="status" hidden></div>
+
+          <div class="btn-row">
+            <button type="button" class="btn primary" id="btn-play" aria-pressed="true">Pause Pacer</button>
+            <button type="button" class="btn" id="btn-reset">Reset Session</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="controls-heading">
+        <h2 id="controls-heading">Simulate SmartSpectra Signals &amp; Accessibility</h2>
+
+        <p style="margin:0 0 10px;color:var(--muted);font-size:0.9rem;">
+          Pick a physiological scenario or drag sliders to observe cycle-boundary protocol switching and low-confidence fallback:
+        </p>
+
+        <div class="preset-grid" role="group" aria-label="Physiological presets">
+          <button type="button" class="btn" data-preset="calm">Calm Baseline (Box)</button>
+          <button type="button" class="btn" data-preset="moderate">Moderate Tension (4-7-8)</button>
+          <button type="button" class="btn" data-preset="elevated">Elevated Pace (Phys. Sigh)</button>
+          <button type="button" class="btn" data-preset="lowconf">Low Light / Low Conf.</button>
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <label for="slider-pulse">Pulse Rate (SmartSpectra Cardio)</label>
+            <span id="lbl-pulse" class="mono">72 bpm</span>
+          </div>
+          <input id="slider-pulse" type="range" min="52" max="118" value="72" />
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <label for="slider-breath">Breathing Rate (SmartSpectra Breathing)</label>
+            <span id="lbl-breath" class="mono">13 rpm</span>
+          </div>
+          <input id="slider-breath" type="range" min="8" max="26" value="13" />
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <label for="slider-conf">MeasurementWithConfidence Score</label>
+            <span id="lbl-conf" class="mono">88%</span>
+          </div>
+          <input id="slider-conf" type="range" min="0" max="100" value="88" />
+        </div>
+
+        <h3 style="margin:18px 0 8px;font-size:1rem;">Accessibility Controls (Live Preview)</h3>
+        <div class="btn-row" role="group" aria-label="Accessibility toggles">
+          <button type="button" class="btn" id="toggle-hc" aria-pressed="false">High Contrast (21:1)</button>
+          <button type="button" class="btn" id="toggle-rm" aria-pressed="false">Reduced Motion</button>
+          <button type="button" class="btn" id="toggle-nohold" aria-pressed="false">No Breath-Hold</button>
+          <button type="button" class="btn" id="toggle-chime" aria-pressed="false">Gentle Audio Cue</button>
+        </div>
+      </section>
+    </main>
+
+    <section class="arch-grid" aria-label="Architecture and Privacy Highlights">
+      <article class="arch-card">
+        <h3>1. Official SmartSpectra SDK 3.5.0</h3>
+        <ul>
+          <li>Resolves <code>com.presagetech:smartspectra:3.5.0</code> from Maven Central on Android Gradle 9.4.1 / AGP 9.2.1.</li>
+          <li>Consumes <code>PULSE_RATE</code>, <code>BREATHING_RATE</code>, <code>HRV</code>, and confidence/stability flags via native CameraX preview.</li>
+          <li>API key injected strictly via gitignored <code>local.properties</code> or <code>SMARTSPECTRA_API_KEY</code>.</li>
+        </ul>
+      </article>
+      <article class="arch-card">
+        <h3>2. Designed for Real Accessibility</h3>
+        <ul>
+          <li><strong>No-Breath-Hold Mode:</strong> automatically converts 4-7-8 &amp; Box holds into hold-free Gentle 4-6 pacing.</li>
+          <li><strong>Eyes-Free Coaching:</strong> distinct haptic vibration envelopes + TalkBack live regions + TTS voice cues.</li>
+          <li><strong>Vestibular Safety:</strong> Reduced-Motion mode locks ring radius and uses a 10-step discrete progress arc.</li>
+        </ul>
+      </article>
+      <article class="arch-card">
+        <h3>3. Consent-First, Zero Storage</h3>
+        <ul>
+          <li>Informed Consent Dialog gates both camera permission and <code>sdk.start()</code>.</li>
+          <li><code>sdk.config.imageOutputEnabled = false</code> and <code>enableTelemetry = false</code> by default (explicit opt-in only).</li>
+          <li>Zero files or databases written; ephemeral 30-sample RAM buffer purged instantly on <strong>Stop &amp; Clear</strong>.</li>
+        </ul>
+      </article>
+    </section>
+
+    <footer>
+      <span>CalmPulse · Open-source MIT Android project by <a href="https://github.com/Sealkeeper/calmpulse-presage-wellbeing">Sealkeeper/calmpulse-presage-wellbeing</a></span>
+      <span>Built for <a href="https://dev.to/challenges/presage-2026-12-09">Presage SmartSpectra SDK Challenge: Round Two</a></span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const PROTOCOLS = {
+        BOX: {
+          name: "Box Breathing",
+          summary: "4s in · 4s hold · 4s out · 4s rest",
+          steps: [
+            { phase: "Inhale", ms: 4000, kind: "inhale" },
+            { phase: "Hold", ms: 4000, kind: "hold" },
+            { phase: "Exhale", ms: 4000, kind: "exhale" },
+            { phase: "Rest", ms: 4000, kind: "hold" }
+          ]
+        },
+        FOUR_SEVEN_EIGHT: {
+          name: "4-7-8 Calm",
+          summary: "4s in · 7s hold · 8s out",
+          steps: [
+            { phase: "Inhale", ms: 4000, kind: "inhale" },
+            { phase: "Hold", ms: 7000, kind: "hold" },
+            { phase: "Exhale", ms: 8000, kind: "exhale" }
+          ]
+        },
+        SIGH: {
+          name: "Physiological Sigh",
+          summary: "2s in · 1s top-off · 6s exhale · 1s rest",
+          steps: [
+            { phase: "Inhale", ms: 2000, kind: "inhale" },
+            { phase: "Top-off", ms: 1000, kind: "inhale" },
+            { phase: "Exhale", ms: 6000, kind: "exhale" },
+            { phase: "Rest", ms: 1000, kind: "hold" }
+          ]
+        },
+        GENTLE: {
+          name: "Gentle 4-6 Pace",
+          summary: "4s in · 6s out (no breath-hold)",
+          steps: [
+            { phase: "Inhale", ms: 4000, kind: "inhale" },
+            { phase: "Exhale", ms: 6000, kind: "exhale" }
+          ]
+        }
+      };
+
+      const CIRC = 2 * Math.PI * 102;
+      let running = true;
+      let reducedMotion = false;
+      let noHold = false;
+      let audioCue = false;
+      let audioCtx = null;
+
+      let activeKey = "BOX";
+      let pendingKey = null;
+      let stepIdx = 0;
+      let elapsedMs = 0;
+      let lastTs = performance.now();
+
+      const elPulse = document.getElementById("slider-pulse");
+      const elBreath = document.getElementById("slider-breath");
+      const elConf = document.getElementById("slider-conf");
+      const lblPulse = document.getElementById("lbl-pulse");
+      const lblBreath = document.getElementById("lbl-breath");
+      const lblConf = document.getElementById("lbl-conf");
+      const tilePulse = document.getElementById("tile-pulse");
+      const tileBreath = document.getElementById("tile-breath");
+      const tileConf = document.getElementById("tile-conf");
+      const ringDisc = document.getElementById("ring-disc");
+      const ringArc = document.getElementById("ring-arc");
+      const phaseLabel = document.getElementById("phase-label");
+      const phaseCountdown = document.getElementById("phase-countdown");
+      const phaseProtocol = document.getElementById("phase-protocol");
+      const liveStatus = document.getElementById("live-status");
+      const nudgeBox = document.getElementById("nudge-box");
+      const ringContainer = document.getElementById("ring-container");
+
+      function playCue(kind) {
+        if (!audioCue) return;
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          if (!audioCtx) audioCtx = new Ctx();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = kind === "inhale" ? 440 : kind === "exhale" ? 330 : 392;
+          gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.06, audioCtx.currentTime + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.24);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.25);
+        } catch (e) {
+          // Ignore audio policy restrictions gracefully
+        }
+      }
+
+      function computeRecommendation() {
+        const pulse = Number(elPulse.value);
+        const breath = Number(elBreath.value);
+        const conf = Number(elConf.value);
+
+        lblPulse.textContent = pulse + " bpm";
+        lblBreath.textContent = breath + " rpm";
+        lblConf.textContent = conf + "%";
+        tilePulse.textContent = pulse + " bpm";
+        tileBreath.textContent = breath + " rpm";
+        tileConf.textContent = conf + "%";
+
+        let quality = "GOOD";
+        let target = "BOX";
+        let nudge = "";
+
+        if (conf < 50) {
+          quality = "LOW CONFIDENCE";
+          target = "GENTLE";
+          nudge = "Low signal confidence (" + conf + "%) — safely holding Gentle 4-6 Pace until lighting stabilizes.";
+        } else if (pulse >= 92 || breath >= 19) {
+          target = "SIGH";
+          nudge = "Elevated pace noticed — Physiological Sigh queued for rapid long-exhale down-regulation.";
+        } else if (pulse >= 80 || breath >= 15) {
+          target = noHold ? "GENTLE" : "FOUR_SEVEN_EIGHT";
+          nudge = noHold
+            ? "Moderate tension noticed — honoring No-Breath-Hold mode on Gentle 4-6 Pace."
+            : "Moderate tension noticed — 4-7-8 Calm queued for extended exhale relaxation.";
+        } else {
+          target = noHold ? "GENTLE" : "BOX";
+          nudge = "";
+        }
+
+        if (target !== activeKey) {
+          pendingKey = target;
+        } else {
+          pendingKey = null;
+        }
+
+        const active = PROTOCOLS[activeKey];
+        const pendingNote = pendingKey ? " · Next cycle: " + PROTOCOLS[pendingKey].name : "";
+        liveStatus.innerHTML =
+          "Protocol: <strong>" + active.name + "</strong> (" + active.summary + ") — Signal: <strong>" + quality + "</strong>" + pendingNote;
+
+        if (nudge) {
+          nudgeBox.hidden = false;
+          nudgeBox.textContent = nudge;
+        } else {
+          nudgeBox.hidden = true;
+        }
+      }
+
+      function renderRing() {
+        const proto = PROTOCOLS[activeKey];
+        const step = proto.steps[stepIdx];
+        const progress = Math.min(1, Math.max(0, elapsedMs / step.ms));
+        const remSec = Math.max(1, Math.ceil((step.ms - elapsedMs) / 1000));
+
+        const style = getComputedStyle(document.body);
+        const color = step.kind === "inhale"
+          ? style.getPropertyValue("--inhale").trim()
+          : step.kind === "exhale"
+            ? style.getPropertyValue("--exhale").trim()
+            : style.getPropertyValue("--hold").trim();
+
+        let scale = 0.68;
+        if (!reducedMotion) {
+          if (step.kind === "inhale") scale = 0.42 + 0.50 * progress;
+          else if (step.kind === "exhale") scale = 0.92 - 0.50 * progress;
+          else scale = step.phase === "Hold" ? 0.92 : 0.42;
+        }
+
+        const quantProgress = reducedMotion ? Math.floor(progress * 10) / 10 : progress;
+        ringDisc.setAttribute("r", (scale * 88).toFixed(1));
+        ringDisc.setAttribute("fill", color);
+        ringDisc.setAttribute("fill-opacity", document.body.classList.contains("high-contrast") ? "0.22" : "0.18");
+
+        ringArc.setAttribute("stroke", color);
+        ringArc.setAttribute("stroke-dashoffset", (CIRC * (1 - Math.max(0.03, quantProgress))).toFixed(2));
+
+        phaseLabel.textContent = step.phase.toUpperCase();
+        phaseCountdown.textContent = remSec + "s";
+        phaseCountdown.style.color = color;
+        phaseProtocol.textContent = pendingKey ? "Next: " + PROTOCOLS[pendingKey].name : proto.name;
+        ringContainer.setAttribute("aria-label", proto.name + ", " + step.phase + ", " + remSec + " seconds remaining");
+      }
+
+      function tick(now) {
+        const dt = Math.min(200, Math.max(0, now - lastTs));
+        lastTs = now;
+        if (running) {
+          elapsedMs += dt;
+          const proto = PROTOCOLS[activeKey];
+          const step = proto.steps[stepIdx];
+          if (elapsedMs >= step.ms) {
+            elapsedMs -= step.ms;
+            stepIdx += 1;
+            if (stepIdx >= proto.steps.length) {
+              stepIdx = 0;
+              if (pendingKey) {
+                activeKey = pendingKey;
+                pendingKey = null;
+                computeRecommendation();
+              }
+            }
+            playCue(PROTOCOLS[activeKey].steps[stepIdx].kind);
+          }
+        }
+        renderRing();
+        requestAnimationFrame(tick);
+      }
+
+      [elPulse, elBreath, elConf].forEach(function (el) {
+        el.addEventListener("input", computeRecommendation);
+      });
+
+      document.querySelectorAll("[data-preset]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const p = btn.getAttribute("data-preset");
+          if (p === "calm") { elPulse.value = 68; elBreath.value = 12; elConf.value = 92; }
+          if (p === "moderate") { elPulse.value = 85; elBreath.value = 16; elConf.value = 84; }
+          if (p === "elevated") { elPulse.value = 98; elBreath.value = 21; elConf.value = 87; }
+          if (p === "lowconf") { elPulse.value = 104; elBreath.value = 22; elConf.value = 28; }
+          computeRecommendation();
+        });
+      });
+
+      document.getElementById("btn-play").addEventListener("click", function (e) {
+        running = !running;
+        e.target.textContent = running ? "Pause Pacer" : "Resume Pacer";
+        e.target.setAttribute("aria-pressed", String(running));
+      });
+
+      document.getElementById("btn-reset").addEventListener("click", function () {
+        activeKey = noHold ? "GENTLE" : "BOX";
+        pendingKey = null;
+        stepIdx = 0;
+        elapsedMs = 0;
+        elPulse.value = 72;
+        elBreath.value = 13;
+        elConf.value = 88;
+        computeRecommendation();
+      });
+
+      document.getElementById("toggle-hc").addEventListener("click", function (e) {
+        const next = !document.body.classList.contains("high-contrast");
+        document.body.classList.toggle("high-contrast", next);
+        e.target.setAttribute("aria-pressed", String(next));
+      });
+
+      document.getElementById("toggle-rm").addEventListener("click", function (e) {
+        reducedMotion = !reducedMotion;
+        e.target.setAttribute("aria-pressed", String(reducedMotion));
+      });
+
+      document.getElementById("toggle-nohold").addEventListener("click", function (e) {
+        noHold = !noHold;
+        e.target.setAttribute("aria-pressed", String(noHold));
+        computeRecommendation();
+      });
+
+      document.getElementById("toggle-chime").addEventListener("click", function (e) {
+        audioCue = !audioCue;
+        e.target.setAttribute("aria-pressed", String(audioCue));
+      });
+
+      computeRecommendation();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
